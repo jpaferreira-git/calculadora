@@ -3,7 +3,9 @@
 Calculadora financeira RPN inspirada na HP 12c, escrita em Rust para rodar em
 Linux, Windows e macOS.
 
-![Captura da calculadora](docs/captura.png)
+| Visual clássico | Visual moderno |
+| --- | --- |
+| ![Visual clássico](docs/captura.png) | ![Visual moderno](docs/captura-moderno.png) |
 
 ## Estado
 
@@ -82,9 +84,18 @@ Dá para clicar nas teclas ou usar o teclado do computador (F1 mostra a lista):
 | Esc | cancela f, g, STO ou RCL |
 
 | Ctrl+C, Ctrl+V | copia o número do visor, cola um número |
+| F2 | troca entre o visual clássico e o moderno |
 
 Clique em ON para ligar e desligar. Com o botão direito em ON você troca
 entre ponto e vírgula decimal.
+
+### Visual
+
+Há dois visuais: o **clássico**, inspirado na calculadora original, e o
+**moderno**, escuro e plano, que mostra também os registradores T, Z e Y da
+pilha. Troque pelo botão no canto superior direito ("Visual moderno" ou
+"Visual clássico"), pela tecla F2 ou pelo menu do botão direito em ON. A
+escolha fica salva.
 
 ### Memória contínua
 
@@ -104,6 +115,7 @@ Para gerar uma captura de tela depois de digitar uma sequência de teclas:
 
 ```sh
 cargo run -p calculadora-app -- --screenshot captura.png --keys "360 n 0.5 i 100000 PV PMT"
+cargo run -p calculadora-app -- --screenshot moderno.png --visual moderno
 ```
 
 Os testes em `calc-core/tests/teclas.rs` digitam sequências de teclas como as

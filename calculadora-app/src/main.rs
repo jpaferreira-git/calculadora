@@ -5,23 +5,26 @@ mod app;
 mod fonts;
 mod icon;
 mod lcd;
+mod modern;
 
 use std::path::PathBuf;
 
-use app::{CalcApp, FACE, Screenshot};
+use app::{CalcApp, FACE, Screenshot, Theme};
 
 fn parse_args() -> Option<Screenshot> {
     let mut args = std::env::args().skip(1);
     let mut shot: Option<Screenshot> = None;
     let mut keys = None;
+    let mut theme = None;
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--screenshot" => shot = args.next().map(|p| Screenshot { path: PathBuf::from(p), keys: None }),
+            "--screenshot" => shot = args.next().map(|p| Screenshot { path: PathBuf::from(p), ..Default::default() }),
             "--keys" => keys = args.next(),
+            "--visual" => theme = args.next().and_then(|n| Theme::from_name(&n)),
             _ => {}
         }
     }
-    shot.map(|s| Screenshot { keys, ..s })
+    shot.map(|s| Screenshot { keys, theme, ..s })
 }
 
 fn main() -> eframe::Result {
