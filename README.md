@@ -10,7 +10,7 @@ Linux, Windows e macOS.
 - [x] **Passo 1: núcleo de cálculo** (`calc-core`), sem interface, com testes
 - [x] **Passo 2: interface gráfica** (`calculadora-app`), com egui
 - [x] **Passo 3: memória contínua**, copiar e colar, ícone da janela
-- [ ] Passo 4: executáveis para Linux, Windows e macOS
+- [x] **Passo 4: executáveis** para Linux, Windows e macOS, gerados pelo GitHub
 
 ## O que o núcleo já faz
 
@@ -31,7 +31,33 @@ Linux, Windows e macOS.
 
 O modo de programação da 12c (P/R, R/S, GTO etc.) ficou de fora de propósito.
 
-## Como rodar
+## Baixar e instalar
+
+Os executáveis ficam na página
+[Releases](https://github.com/jpaferreira-git/calculadora/releases).
+
+**Linux**: baixe `calculadora-linux-x86_64.tar.gz` e rode:
+
+```sh
+tar xzf calculadora-linux-x86_64.tar.gz
+cd calculadora-linux-x86_64
+./instalar.sh
+```
+
+Isso copia o programa para `~/.local/bin` e põe "Calculadora Financeira" no
+menu de aplicativos. Também dá para rodar direto com `./calculadora`.
+
+**Windows**: baixe `calculadora-windows-x86_64.zip`, extraia e abra
+`calculadora.exe`.
+
+**macOS** (Apple Silicon): baixe `calculadora-macos-arm64.tar.gz`, extraia e
+abra `calculadora` (na primeira vez, clique com o botão direito e escolha
+Abrir, porque o programa não é assinado).
+
+Para publicar uma nova versão, crie uma tag `v*` (por exemplo `v0.1.0`): o
+GitHub compila para os três sistemas e cria a Release sozinho.
+
+## Rodar a partir do código
 
 Requer Rust (https://rustup.rs).
 
