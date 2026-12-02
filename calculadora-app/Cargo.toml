@@ -1,0 +1,13 @@
+[package]
+name = "calculadora-app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+calc-core = { version = "0.1.0", path = "../calc-core" }
+eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+
+[[bin]]
+name = "calculadora"
+path = "src/main.rs"
