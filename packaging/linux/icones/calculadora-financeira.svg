@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="corpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d362f"/><stop offset="1" stop-color="#1b1713"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ead9a8"/><stop offset="0.55" stop-color="#c7b17b"/><stop offset="1" stop-color="#a8915c"/></linearGradient>
+<linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3b996"/><stop offset="1" stop-color="#c9cfb0"/></linearGradient>
+<linearGradient id="tecla" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b554f"/><stop offset="1" stop-color="#36312d"/></linearGradient>
+<linearGradient id="ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4b84a"/><stop offset="1" stop-color="#cf8b1f"/></linearGradient>
+<linearGradient id="azul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cb4ea"/><stop offset="1" stop-color="#2d7fb8"/></linearGradient>
+<clipPath id="placa"><rect x="12" y="12" width="232" height="232" rx="46"/></clipPath>
+</defs>
+<rect x="12" y="12" width="232" height="232" rx="46" fill="url(#corpo)"/>
+<g clip-path="url(#placa)">
+<rect x="0" y="0" width="256" height="106" fill="url(#metal)"/>
+<rect x="0" y="104" width="256" height="3" fill="#6f5f3c" opacity="0.8"/>
+</g>
+<rect x="13" y="13" width="230" height="230" rx="45" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="2"/>
+<rect x="32" y="32" width="192" height="56" rx="9" fill="#5e5a48"/>
+<rect x="35" y="35" width="186" height="50" rx="7" fill="url(#lcd)"/>
+<g fill="#2a2d22">
+<polygon points="130.98,46.80 134.08,44.00 147.92,44.00 150.41,46.80 147.30,49.60 133.47,49.60"/>
+<polygon points="148.31,47.58 150.80,50.38 150.14,56.42 147.04,59.22 144.54,56.42 145.20,50.38"/>
+<polygon points="146.86,60.78 149.36,63.58 148.70,69.62 145.59,72.42 143.10,69.62 143.76,63.58"/>
+<polygon points="128.09,73.20 131.20,70.40 145.03,70.40 147.52,73.20 144.42,76.00 130.58,76.00"/>
+<polygon points="131.46,60.78 133.96,63.58 133.30,69.62 130.19,72.42 127.70,69.62 128.36,63.58"/>
+<polygon points="132.91,47.58 135.40,50.38 134.74,56.42 131.64,59.22 129.14,56.42 129.80,50.38"/>
+<polygon points="129.53,60.00 132.64,57.20 146.47,57.20 148.97,60.00 145.86,62.80 132.03,62.80"/>
+<polygon points="160.98,46.80 164.08,44.00 177.92,44.00 180.41,46.80 177.30,49.60 163.47,49.60"/>
+<polygon points="178.31,47.58 180.80,50.38 180.14,56.42 177.04,59.22 174.54,56.42 175.20,50.38"/>
+<polygon points="158.09,73.20 161.20,70.40 175.03,70.40 177.52,73.20 174.42,76.00 160.58,76.00"/>
+<polygon points="161.46,60.78 163.96,63.58 163.30,69.62 160.19,72.42 157.70,69.62 158.36,63.58"/>
+<polygon points="159.53,60.00 162.64,57.20 176.47,57.20 178.97,60.00 175.86,62.80 162.03,62.80"/>
+<polygon points="190.98,46.80 194.08,44.00 207.92,44.00 210.41,46.80 207.30,49.60 193.47,49.60"/>
+<polygon points="206.86,60.78 209.36,63.58 208.70,69.62 205.59,72.42 203.10,69.62 203.76,63.58"/>
+<polygon points="188.09,73.20 191.20,70.40 205.03,70.40 207.52,73.20 204.42,76.00 190.58,76.00"/>
+<polygon points="192.91,47.58 195.40,50.38 194.74,56.42 191.64,59.22 189.14,56.42 189.80,50.38"/>
+<polygon points="189.53,60.00 192.64,57.20 206.47,57.20 208.97,60.00 205.86,62.80 192.03,62.80"/>
+<rect x="150.25" y="70.50" width="5.5" height="5.5"/>
+</g>
+<rect x="32.00" y="126.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="32.00" y="124.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="33.00" y="125.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="82.67" y="126.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="82.67" y="124.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="83.67" y="125.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="133.34" y="126.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="133.34" y="124.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="134.34" y="125.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="184.01" y="126.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="184.01" y="124.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="185.01" y="125.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="32.00" y="162.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="32.00" y="160.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="33.00" y="161.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="82.67" y="162.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="82.67" y="160.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="83.67" y="161.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="133.34" y="162.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="133.34" y="160.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="134.34" y="161.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="184.01" y="162.00" width="40.00" height="62.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="184.01" y="160.00" width="40.00" height="62.00" rx="6" fill="url(#tecla)"/>
+<rect x="185.01" y="161.00" width="38.00" height="60.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="32.00" y="198.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="32.00" y="196.00" width="40.00" height="26.00" rx="6" fill="url(#ouro)"/>
+<rect x="33.00" y="197.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="82.67" y="198.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="82.67" y="196.00" width="40.00" height="26.00" rx="6" fill="url(#azul)"/>
+<rect x="83.67" y="197.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+<rect x="133.34" y="198.00" width="40.00" height="26.00" rx="6" fill="#0d0b09" opacity="0.6"/>
+<rect x="133.34" y="196.00" width="40.00" height="26.00" rx="6" fill="url(#tecla)"/>
+<rect x="134.34" y="197.00" width="38.00" height="24.00" rx="5" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="1.5"/>
+</svg>

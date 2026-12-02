@@ -40,6 +40,7 @@ jobs:
           cp target/release/${{ matrix.exe }} README.md LICENSE dist/${{ matrix.name }}/
           if [ "${{ runner.os }}" = "Linux" ]; then
             cp packaging/linux/calculadora-financeira.desktop packaging/linux/instalar.sh dist/${{ matrix.name }}/
+            cp -r packaging/linux/icones dist/${{ matrix.name }}/
           fi
           cd dist
           if [ "${{ runner.os }}" = "Windows" ]; then

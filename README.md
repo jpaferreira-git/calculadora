@@ -46,8 +46,8 @@ cd calculadora-linux-x86_64
 ./instalar.sh
 ```
 
-Isso copia o programa para `~/.local/bin` e põe "Calculadora Financeira" no
-menu de aplicativos. Também dá para rodar direto com `./calculadora`.
+Isso copia o programa para `~/.local/bin` e põe "Calculadora Financeira", com
+ícone, no menu de aplicativos. Também dá para rodar direto com `./calculadora`.
 
 **Windows**: baixe `calculadora-windows-x86_64.zip`, extraia e abra
 `calculadora.exe`.
