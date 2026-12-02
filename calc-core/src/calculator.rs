@@ -939,9 +939,7 @@ impl Calculator {
 
             // ---- Limpeza e visor ----
             Op::ClearSigma => {
-                for k in 1..=6 {
-                    self.regs[k] = 0.0;
-                }
+                self.regs[1..=6].fill(0.0);
                 self.stack = [0.0; 4];
             }
             Op::ClearFin => {
