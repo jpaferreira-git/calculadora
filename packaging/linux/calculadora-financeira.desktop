@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Calculadora Financeira
+Comment=Calculadora financeira RPN inspirada na HP 12c
+Exec=calculadora
+Terminal=false
+Categories=Office;Finance;Calculator;
+StartupWMClass=calculadora-financeira

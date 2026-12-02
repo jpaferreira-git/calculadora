@@ -353,3 +353,35 @@ fn estado_salvo_e_restaurado() {
     assert!(d.begin);
     assert_eq!(d.display().text, "1.5000");
 }
+
+// ---------- Copiar e colar ----------
+
+#[test]
+fn colar_valor_respeita_a_pilha() {
+    let mut c = calc("5 ENTER");
+    c.input_value(2.5);
+    assert_eq!(c.stack[..2], [2.5, 5.0]);
+    c.run("+").unwrap();
+    assert_eq!(c.x(), 7.5);
+    // Depois de colar, a tecla financeira guarda o valor.
+    c.input_value(360.0);
+    c.run("n").unwrap();
+    assert_eq!(c.n, 360.0);
+}
+
+#[test]
+fn texto_para_copiar() {
+    let mut c = calc("2 ENTER 3 ÷");
+    assert_eq!(c.x_text(), "0.6666666667");
+    c.toggle_decimal_separator();
+    assert_eq!(c.x_text(), "0,6666666667");
+    let c = calc("1 EEX 20");
+    assert_eq!(c.x_text(), "1e20");
+}
+
+#[test]
+fn estado_antigo_sem_campos_novos() {
+    let c: Calculator = serde_json::from_str(r#"{"n": 12}"#).unwrap();
+    assert_eq!(c.n, 12.0);
+    assert_eq!(c.mode, DisplayMode::Fix(2));
+}
