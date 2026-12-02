@@ -313,8 +313,10 @@ impl Default for Transient {
 }
 
 /// Estado completo da calculadora. Tudo o que não é transitório é salvo
-/// (memória contínua).
+/// (memória contínua). Campos ausentes num estado salvo antigo recebem o
+/// valor padrão.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Calculator {
     /// Pilha: X, Y, Z, T.
     pub stack: [f64; 4],
@@ -388,6 +390,32 @@ impl Calculator {
     /// Troca ponto por vírgula decimal (na 12c: ON + .).
     pub fn toggle_decimal_separator(&mut self) {
         self.comma_decimal = !self.comma_decimal;
+    }
+
+    /// Coloca um número no visor como se tivesse sido digitado (usado para
+    /// colar da área de transferência).
+    pub fn input_value(&mut self, v: f64) {
+        self.t.error = None;
+        self.t.message = None;
+        self.t.pending = Pending::None;
+        self.t.entry = None;
+        self.t.fin_chain = false;
+        self.t.overflow = false;
+        if let Err(e) = self.push(v) {
+            self.t.error = Some(e);
+        }
+    }
+
+    /// O valor de X como texto simples, com até 10 dígitos significativos e o
+    /// separador decimal atual (usado para copiar).
+    pub fn x_text(&self) -> String {
+        let x = number::round10(self.x());
+        let text = if x != 0.0 && (x.abs() >= 1e10 || x.abs() < 1e-9) {
+            format!("{x:e}")
+        } else {
+            format!("{x}")
+        };
+        if self.comma_decimal { text.replace('.', ",") } else { text }
     }
 
     /// Digita uma sequência de teclas, como `"10000 PV 1 i 300 CHS PMT"`.

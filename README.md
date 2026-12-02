@@ -9,7 +9,7 @@ Linux, Windows e macOS.
 
 - [x] **Passo 1: núcleo de cálculo** (`calc-core`), sem interface, com testes
 - [x] **Passo 2: interface gráfica** (`calculadora-app`), com egui
-- [ ] Passo 3: fidelidade do visor, mensagens de erro e memória contínua
+- [x] **Passo 3: memória contínua**, copiar e colar, ícone da janela
 - [ ] Passo 4: executáveis para Linux, Windows e macOS
 
 ## O que o núcleo já faz
@@ -55,8 +55,18 @@ Dá para clicar nas teclas ou usar o teclado do computador (F1 mostra a lista):
 | `%`, `^` | %, yˣ |
 | Esc | cancela f, g, STO ou RCL |
 
+| Ctrl+C, Ctrl+V | copia o número do visor, cola um número |
+
 Clique em ON para ligar e desligar. Com o botão direito em ON você troca
 entre ponto e vírgula decimal.
+
+### Memória contínua
+
+Como na calculadora original, nada se perde ao fechar a janela: pilha,
+registradores, valores financeiros, fluxos de caixa, modo do visor, BEGIN,
+D.MY e separador decimal ficam salvos. No Linux o arquivo fica em
+`~/.local/share/calculadora-financeira/app.ron`. Para zerar tudo, use
+f CLEAR REG.
 
 ## Como testar
 

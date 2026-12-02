@@ -3,6 +3,7 @@
 
 mod app;
 mod fonts;
+mod icon;
 mod lcd;
 
 use std::path::PathBuf;
@@ -30,7 +31,8 @@ fn main() -> eframe::Result {
             .with_title("Calculadora Financeira")
             .with_app_id("calculadora-financeira")
             .with_inner_size(FACE)
-            .with_min_inner_size(FACE * 0.5),
+            .with_min_inner_size(FACE * 0.5)
+            .with_icon(icon::icon()),
         ..Default::default()
     };
     eframe::run_native(
@@ -38,7 +40,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             fonts::install(&cc.egui_ctx);
-            Ok(Box::new(CalcApp::new(screenshot)))
+            Ok(Box::new(CalcApp::new(cc.storage, screenshot)))
         }),
     )
 }

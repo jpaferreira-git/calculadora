@@ -52,6 +52,9 @@ const KEY_ROWS_Y: [f32; 4] = [246.0, 344.0, 442.0, 540.0];
 const KEY_H: f32 = 54.0;
 const KEY_TOP_H: f32 = 36.0;
 
+/// Chave do estado da calculadora no armazenamento do eframe.
+const STATE_KEY: &str = "calculadora";
+
 /// Opções de linha de comando para gerar uma captura de tela e sair.
 #[derive(Default, Clone)]
 pub struct Screenshot {
@@ -67,11 +70,17 @@ pub struct CalcApp {
     screenshot: Option<Screenshot>,
     frames: u32,
     shot_done: Arc<AtomicBool>,
+    /// Momento da última mudança, para garantir que o salvamento automático
+    /// aconteça mesmo sem novos eventos na janela.
+    changed_at: Option<Instant>,
 }
 
 impl CalcApp {
-    pub fn new(screenshot: Option<Screenshot>) -> Self {
-        let mut calc = Calculator::new();
+    /// Cria a calculadora. Fora do modo de captura, recupera o estado salvo
+    /// na última vez (memória contínua).
+    pub fn new(storage: Option<&dyn eframe::Storage>, screenshot: Option<Screenshot>) -> Self {
+        let saved = if screenshot.is_none() { storage.and_then(|s| eframe::get_value(s, STATE_KEY)) } else { None };
+        let mut calc: Calculator = saved.unwrap_or_default();
         if let Some(keys) = screenshot.as_ref().and_then(|s| s.keys.as_deref())
             && let Err(e) = calc.run(keys) {
                 eprintln!("{e}");
@@ -84,11 +93,13 @@ impl CalcApp {
             screenshot,
             frames: 0,
             shot_done: Arc::new(AtomicBool::new(false)),
+            changed_at: None,
         }
     }
 
     fn press(&mut self, key: Key) {
         self.pressed = Some((key, Instant::now()));
+        self.changed_at = Some(Instant::now());
         if key == Key::On {
             self.power = !self.power;
             self.calc.press(Key::On);
@@ -103,6 +114,18 @@ impl CalcApp {
         let events = ctx.input(|i| i.events.clone());
         for event in events {
             match event {
+                egui::Event::Copy => ctx.copy_text(self.calc.x_text()),
+                egui::Event::Paste(text) => {
+                    if self.power {
+                        match parse_number(&text, self.calc.comma_decimal) {
+                            Some(v) => {
+                                self.calc.input_value(v);
+                                self.changed_at = Some(Instant::now());
+                            }
+                            None => eprintln!("não é um número: {text}"),
+                        }
+                    }
+                }
                 egui::Event::Text(text) => {
                     for c in text.chars() {
                         if let Some(k) = key_for_char(c) {
@@ -177,6 +200,56 @@ pub fn key_for_char(c: char) -> Option<Key> {
     })
 }
 
+/// Lê um número colado, aceitando "1,234.56", "1.234,56", "1234,5" ou
+/// "-2.5e3". Quando o separador é ambíguo (como em "1,234"), segue o modo
+/// decimal atual da calculadora.
+pub fn parse_number(text: &str, comma_decimal: bool) -> Option<f64> {
+    let t: String = text.trim().chars().filter(|c| !c.is_whitespace()).collect();
+    if t.is_empty() {
+        return None;
+    }
+    let (mantissa, exponent) = match t.find(['e', 'E']) {
+        Some(k) => (&t[..k], Some(&t[k + 1..])),
+        None => (t.as_str(), None),
+    };
+    let dots = mantissa.matches('.').count();
+    let commas = mantissa.matches(',').count();
+    let decimal = match (dots, commas) {
+        (0, 0) => None,
+        (_, 0) | (0, _) => {
+            let sep = if dots > 0 { '.' } else { ',' };
+            let count = dots + commas;
+            let after = mantissa.len() - mantissa.rfind(sep).unwrap() - 1;
+            if count > 1 {
+                None // só separadores de milhar
+            } else if after == 3 {
+                // ambíguo: decide pelo modo da calculadora
+                let mode_sep = if comma_decimal { ',' } else { '.' };
+                (sep == mode_sep).then_some(sep)
+            } else {
+                Some(sep)
+            }
+        }
+        _ => {
+            // os dois aparecem: o último é o decimal
+            if mantissa.rfind('.') > mantissa.rfind(',') { Some('.') } else { Some(',') }
+        }
+    };
+    let mut clean: String = mantissa
+        .chars()
+        .filter_map(|c| match c {
+            '.' | ',' if Some(c) == decimal => Some('.'),
+            '.' | ',' => None,
+            _ => Some(c),
+        })
+        .collect();
+    if let Some(e) = exponent {
+        clean.push('e');
+        clean.push_str(e);
+    }
+    clean.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 const HELP: &[(&str, &str)] = &[
     ("0–9  .  ,", "dígitos e ponto decimal"),
     ("Enter", "ENTER"),
@@ -190,6 +263,7 @@ const HELP: &[(&str, &str)] = &[
     ("%  ^", "%, yˣ"),
     ("Esc", "cancela f, g, STO ou RCL"),
     ("botão direito em ON", "ponto ou vírgula decimal"),
+    ("Ctrl+C  Ctrl+V", "copia o visor, cola um número"),
     ("F1", "mostra ou esconde esta ajuda"),
 ];
 
@@ -237,6 +311,16 @@ fn key_rect(row: usize, col: usize) -> (f32, f32, f32, f32) {
 }
 
 impl eframe::App for CalcApp {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.screenshot.is_none() {
+            eframe::set_value(storage, STATE_KEY, &self.calc);
+        }
+    }
+
+    fn auto_save_interval(&self) -> Duration {
+        Duration::from_secs(5)
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.handle_keyboard(&ctx);
@@ -262,6 +346,15 @@ impl eframe::App for CalcApp {
                 self.pressed = None;
             }
             ctx.request_repaint_after(left);
+        }
+        // O eframe só salva automaticamente quando desenha um quadro; depois
+        // de uma mudança, pedimos um quadro passado o intervalo de salvamento.
+        if let Some(t) = self.changed_at {
+            let wait = self.auto_save_interval() + Duration::from_millis(500);
+            match wait.checked_sub(t.elapsed()) {
+                Some(left) => ctx.request_repaint_after(left),
+                None => self.changed_at = None,
+            }
         }
         self.take_screenshot_if_requested(&ctx);
     }
@@ -339,6 +432,7 @@ impl CalcApp {
                         let label = if self.calc.comma_decimal { "Usar ponto decimal" } else { "Usar vírgula decimal" };
                         if ui.button(label).clicked() {
                             self.calc.toggle_decimal_separator();
+                            self.changed_at = Some(Instant::now());
                             ui.close();
                         }
                     });
@@ -418,6 +512,18 @@ fn draw_help(p: &Painter, f: Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colar_numeros() {
+        assert_eq!(parse_number("1,234.56", false), Some(1234.56));
+        assert_eq!(parse_number("1.234,56", false), Some(1234.56));
+        assert_eq!(parse_number("1234,5", false), Some(1234.5));
+        assert_eq!(parse_number(" -2.5e3 ", false), Some(-2500.0));
+        assert_eq!(parse_number("1.234.567", true), Some(1_234_567.0));
+        assert_eq!(parse_number("1,234", false), Some(1234.0));
+        assert_eq!(parse_number("1,234", true), Some(1.234));
+        assert_eq!(parse_number("abc", false), None);
+    }
 
     #[test]
     fn atalhos() {
