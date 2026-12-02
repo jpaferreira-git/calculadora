@@ -13,6 +13,7 @@ use eframe::egui::{
 use calc_core::{Calculator, Key, LAYOUT};
 
 use crate::lcd::{self, LcdStyle};
+use crate::modern;
 
 /// Tamanho da face em unidades lógicas; tudo é escalado a partir daqui.
 pub const FACE: Vec2 = vec2(1000.0, 640.0);
@@ -45,50 +46,107 @@ mod color {
 }
 
 // Geometria do teclado (unidades lógicas).
-const KEY_X0: f32 = 52.0;
-const KEY_PITCH_X: f32 = 92.0;
-const KEY_W: f32 = 70.0;
-const KEY_ROWS_Y: [f32; 4] = [246.0, 344.0, 442.0, 540.0];
+pub(crate) const KEY_X0: f32 = 52.0;
+pub(crate) const KEY_PITCH_X: f32 = 92.0;
+pub(crate) const KEY_W: f32 = 70.0;
+pub(crate) const KEY_ROWS_Y: [f32; 4] = [246.0, 344.0, 442.0, 540.0];
 const KEY_H: f32 = 54.0;
 const KEY_TOP_H: f32 = 36.0;
+
+/// Chaves do estado da calculadora e do visual no armazenamento do eframe.
+const STATE_KEY: &str = "calculadora";
+const THEME_KEY: &str = "visual";
+
+/// Botão do visual clássico que troca para o moderno (unidades lógicas).
+const CLASSIC_TOGGLE: (f32, f32, f32, f32) = (766.0, 140.0, 894.0, 166.0);
+
+/// Os dois visuais disponíveis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Theme {
+    /// Inspirado na calculadora original: metal, LCD e teclas com face frontal.
+    #[default]
+    Classic,
+    /// Escuro e plano, com a pilha inteira no visor.
+    Modern,
+}
+
+impl Theme {
+    pub fn name(self) -> &'static str {
+        match self {
+            Theme::Classic => "classico",
+            Theme::Modern => "moderno",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Theme> {
+        match name {
+            "classico" | "clássico" => Some(Theme::Classic),
+            "moderno" => Some(Theme::Modern),
+            _ => None,
+        }
+    }
+
+    fn other(self) -> Theme {
+        match self {
+            Theme::Classic => Theme::Modern,
+            Theme::Modern => Theme::Classic,
+        }
+    }
+}
 
 /// Opções de linha de comando para gerar uma captura de tela e sair.
 #[derive(Default, Clone)]
 pub struct Screenshot {
     pub path: PathBuf,
     pub keys: Option<String>,
+    pub theme: Option<Theme>,
 }
 
 pub struct CalcApp {
     calc: Calculator,
+    theme: Theme,
     power: bool,
     pressed: Option<(Key, Instant)>,
     help: bool,
     screenshot: Option<Screenshot>,
     frames: u32,
     shot_done: Arc<AtomicBool>,
+    /// Momento da última mudança, para garantir que o salvamento automático
+    /// aconteça mesmo sem novos eventos na janela.
+    changed_at: Option<Instant>,
 }
 
 impl CalcApp {
-    pub fn new(screenshot: Option<Screenshot>) -> Self {
-        let mut calc = Calculator::new();
+    /// Cria a calculadora. Fora do modo de captura, recupera o estado salvo
+    /// na última vez (memória contínua).
+    pub fn new(storage: Option<&dyn eframe::Storage>, screenshot: Option<Screenshot>) -> Self {
+        let storage = if screenshot.is_none() { storage } else { None };
+        let mut calc: Calculator = storage.and_then(|s| eframe::get_value(s, STATE_KEY)).unwrap_or_default();
+        let theme = screenshot
+            .as_ref()
+            .and_then(|s| s.theme)
+            .or_else(|| storage.and_then(|s| eframe::get_value::<String>(s, THEME_KEY)).and_then(|n| Theme::from_name(&n)))
+            .unwrap_or_default();
         if let Some(keys) = screenshot.as_ref().and_then(|s| s.keys.as_deref())
             && let Err(e) = calc.run(keys) {
                 eprintln!("{e}");
             }
         CalcApp {
             calc,
+            theme,
             power: true,
             pressed: None,
             help: false,
             screenshot,
             frames: 0,
             shot_done: Arc::new(AtomicBool::new(false)),
+            changed_at: None,
         }
     }
 
     fn press(&mut self, key: Key) {
         self.pressed = Some((key, Instant::now()));
+        self.changed_at = Some(Instant::now());
         if key == Key::On {
             self.power = !self.power;
             self.calc.press(Key::On);
@@ -103,6 +161,18 @@ impl CalcApp {
         let events = ctx.input(|i| i.events.clone());
         for event in events {
             match event {
+                egui::Event::Copy => ctx.copy_text(self.calc.x_text()),
+                egui::Event::Paste(text) => {
+                    if self.power {
+                        match parse_number(&text, self.calc.comma_decimal) {
+                            Some(v) => {
+                                self.calc.input_value(v);
+                                self.changed_at = Some(Instant::now());
+                            }
+                            None => eprintln!("não é um número: {text}"),
+                        }
+                    }
+                }
                 egui::Event::Text(text) => {
                     for c in text.chars() {
                         if let Some(k) = key_for_char(c) {
@@ -115,11 +185,17 @@ impl CalcApp {
                     egui::Key::Backspace | egui::Key::Delete => self.press(Key::Clx),
                     egui::Key::Escape => self.calc.press(Key::On),
                     egui::Key::F1 => self.help = !self.help,
+                    egui::Key::F2 => self.toggle_theme(),
                     _ => {}
                 },
                 _ => {}
             }
         }
+    }
+
+    fn toggle_theme(&mut self) {
+        self.theme = self.theme.other();
+        self.changed_at = Some(Instant::now());
     }
 
     fn take_screenshot_if_requested(&mut self, ctx: &egui::Context) {
@@ -177,6 +253,56 @@ pub fn key_for_char(c: char) -> Option<Key> {
     })
 }
 
+/// Lê um número colado, aceitando "1,234.56", "1.234,56", "1234,5" ou
+/// "-2.5e3". Quando o separador é ambíguo (como em "1,234"), segue o modo
+/// decimal atual da calculadora.
+pub fn parse_number(text: &str, comma_decimal: bool) -> Option<f64> {
+    let t: String = text.trim().chars().filter(|c| !c.is_whitespace()).collect();
+    if t.is_empty() {
+        return None;
+    }
+    let (mantissa, exponent) = match t.find(['e', 'E']) {
+        Some(k) => (&t[..k], Some(&t[k + 1..])),
+        None => (t.as_str(), None),
+    };
+    let dots = mantissa.matches('.').count();
+    let commas = mantissa.matches(',').count();
+    let decimal = match (dots, commas) {
+        (0, 0) => None,
+        (_, 0) | (0, _) => {
+            let sep = if dots > 0 { '.' } else { ',' };
+            let count = dots + commas;
+            let after = mantissa.len() - mantissa.rfind(sep).unwrap() - 1;
+            if count > 1 {
+                None // só separadores de milhar
+            } else if after == 3 {
+                // ambíguo: decide pelo modo da calculadora
+                let mode_sep = if comma_decimal { ',' } else { '.' };
+                (sep == mode_sep).then_some(sep)
+            } else {
+                Some(sep)
+            }
+        }
+        _ => {
+            // os dois aparecem: o último é o decimal
+            if mantissa.rfind('.') > mantissa.rfind(',') { Some('.') } else { Some(',') }
+        }
+    };
+    let mut clean: String = mantissa
+        .chars()
+        .filter_map(|c| match c {
+            '.' | ',' if Some(c) == decimal => Some('.'),
+            '.' | ',' => None,
+            _ => Some(c),
+        })
+        .collect();
+    if let Some(e) = exponent {
+        clean.push('e');
+        clean.push_str(e);
+    }
+    clean.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 const HELP: &[(&str, &str)] = &[
     ("0–9  .  ,", "dígitos e ponto decimal"),
     ("Enter", "ENTER"),
@@ -190,30 +316,32 @@ const HELP: &[(&str, &str)] = &[
     ("%  ^", "%, yˣ"),
     ("Esc", "cancela f, g, STO ou RCL"),
     ("botão direito em ON", "ponto ou vírgula decimal"),
+    ("Ctrl+C  Ctrl+V", "copia o visor, cola um número"),
+    ("F2", "troca entre o visual clássico e o moderno"),
     ("F1", "mostra ou esconde esta ajuda"),
 ];
 
 /// Converte coordenadas lógicas da face para a tela.
 #[derive(Clone, Copy)]
-struct Frame {
+pub(crate) struct Frame {
     origin: Pos2,
     scale: f32,
 }
 
 impl Frame {
-    fn pos(&self, x: f32, y: f32) -> Pos2 {
+    pub(crate) fn pos(&self, x: f32, y: f32) -> Pos2 {
         self.origin + vec2(x, y) * self.scale
     }
 
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
+    pub(crate) fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
         Rect::from_min_max(self.pos(x0, y0), self.pos(x1, y1))
     }
 
-    fn len(&self, v: f32) -> f32 {
+    pub(crate) fn len(&self, v: f32) -> f32 {
         v * self.scale
     }
 
-    fn font(&self, size: f32) -> FontId {
+    pub(crate) fn font(&self, size: f32) -> FontId {
         FontId::proportional(size * self.scale)
     }
 
@@ -221,7 +349,7 @@ impl Frame {
         FontId::new(size * self.scale, egui::FontFamily::Name(crate::fonts::BOLD.into()))
     }
 
-    fn radius(&self, r: f32) -> CornerRadius {
+    pub(crate) fn radius(&self, r: f32) -> CornerRadius {
         CornerRadius::same((r * self.scale).round().clamp(0.0, 255.0) as u8)
     }
 }
@@ -237,20 +365,41 @@ fn key_rect(row: usize, col: usize) -> (f32, f32, f32, f32) {
 }
 
 impl eframe::App for CalcApp {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.screenshot.is_none() {
+            eframe::set_value(storage, STATE_KEY, &self.calc);
+            eframe::set_value(storage, THEME_KEY, &self.theme.name().to_string());
+        }
+    }
+
+    fn auto_save_interval(&self) -> Duration {
+        Duration::from_secs(5)
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.handle_keyboard(&ctx);
 
         let full = ui.max_rect();
         let (_, painter) = ui.allocate_painter(full.size(), Sense::hover());
-        painter.rect_filled(full, 0.0, color::WINDOW);
+        let window = if self.theme == Theme::Modern { modern::color::WINDOW } else { color::WINDOW };
+        painter.rect_filled(full, 0.0, window);
 
         let scale = (full.width() / FACE.x).min(full.height() / FACE.y);
         let origin = full.center() - FACE * scale / 2.0;
         let f = Frame { origin, scale };
 
-        self.draw_case(&painter, f);
-        self.draw_display(&painter, f);
+        match self.theme {
+            Theme::Classic => {
+                self.draw_case(&painter, f);
+                self.draw_display(&painter, f);
+            }
+            Theme::Modern => {
+                modern::draw_case(&painter, f);
+                modern::draw_display(&painter, f, &self.calc, self.power);
+            }
+        }
+        self.draw_theme_toggle(ui, &painter, f);
         self.draw_keyboard(ui, &painter, f);
         if self.help {
             draw_help(&painter, f);
@@ -262,6 +411,15 @@ impl eframe::App for CalcApp {
                 self.pressed = None;
             }
             ctx.request_repaint_after(left);
+        }
+        // O eframe só salva automaticamente quando desenha um quadro; depois
+        // de uma mudança, pedimos um quadro passado o intervalo de salvamento.
+        if let Some(t) = self.changed_at {
+            let wait = self.auto_save_interval() + Duration::from_millis(500);
+            match wait.checked_sub(t.elapsed()) {
+                Some(left) => ctx.request_repaint_after(left),
+                None => self.changed_at = None,
+            }
         }
         self.take_screenshot_if_requested(&ctx);
     }
@@ -312,19 +470,36 @@ impl CalcApp {
         }
     }
 
+    fn draw_theme_toggle(&mut self, ui: &mut Ui, p: &Painter, f: Frame) {
+        let (x0, y0, x1, y1) = if self.theme == Theme::Modern { modern::TOGGLE } else { CLASSIC_TOGGLE };
+        let rect = f.rect(x0, y0, x1, y1);
+        let resp = ui
+            .interact(rect, ui.scope_id().with("visual"), Sense::click())
+            .on_hover_text("Trocar o visual (F2)")
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        match self.theme {
+            Theme::Modern => modern::draw_toggle(p, f, resp.hovered()),
+            Theme::Classic => {
+                let fill = if resp.hovered() { color::METAL_LINE.gamma_multiply(4.0) } else { Color32::TRANSPARENT };
+                p.rect_filled(rect, f.radius(13.0), fill);
+                p.rect_stroke(rect, f.radius(13.0), Stroke::new(f.len(1.2), color::METAL_DARK), StrokeKind::Inside);
+                p.text(rect.center(), Align2::CENTER_CENTER, "Visual moderno", f.font(13.0), color::BRAND);
+            }
+        }
+        if resp.clicked() {
+            self.toggle_theme();
+        }
+    }
+
     fn draw_keyboard(&mut self, ui: &mut Ui, p: &Painter, f: Frame) {
-        // Colchete "CLEAR" sobre as funções de limpar (linha 3, colunas 2 a 6).
-        let (bx0, by) = (KEY_X0 + KEY_PITCH_X + 6.0, KEY_ROWS_Y[2] - 30.0);
-        let bx1 = KEY_X0 + KEY_PITCH_X * 5.0 + KEY_W - 6.0;
-        let stroke = Stroke::new(f.len(1.3), color::GOLD);
-        let mid = (bx0 + bx1) / 2.0;
-        p.line_segment([f.pos(bx0, by + 6.0), f.pos(bx0, by)], stroke);
-        p.line_segment([f.pos(bx0, by), f.pos(mid - 34.0, by)], stroke);
-        p.line_segment([f.pos(mid + 34.0, by), f.pos(bx1, by)], stroke);
-        p.line_segment([f.pos(bx1, by), f.pos(bx1, by + 6.0)], stroke);
-        p.text(f.pos(mid, by), Align2::CENTER_CENTER, "CLEAR", f.font(12.0), color::GOLD);
+        if self.theme == Theme::Modern {
+            modern::draw_clear_bracket(p, f);
+        } else {
+            self.draw_clear_bracket(p, f);
+        }
 
         let mut clicked = None;
+        let mut toggle_theme = false;
         for (row, keys) in LAYOUT.iter().enumerate() {
             for (col, key) in keys.iter().enumerate() {
                 let Some(key) = *key else { continue };
@@ -339,17 +514,42 @@ impl CalcApp {
                         let label = if self.calc.comma_decimal { "Usar ponto decimal" } else { "Usar vírgula decimal" };
                         if ui.button(label).clicked() {
                             self.calc.toggle_decimal_separator();
+                            self.changed_at = Some(Instant::now());
+                            ui.close();
+                        }
+                        let label = if self.theme == Theme::Modern { "Visual clássico" } else { "Visual moderno" };
+                        if ui.button(label).clicked() {
+                            toggle_theme = true;
                             ui.close();
                         }
                     });
                 }
                 let pressed = resp.is_pointer_button_down_on() || self.pressed.is_some_and(|(k, _)| k == key);
-                draw_key(p, f, key, (x0, y0, x1, y1), resp.hovered(), pressed);
+                match self.theme {
+                    Theme::Classic => draw_key(p, f, key, (x0, y0, x1, y1), resp.hovered(), pressed),
+                    Theme::Modern => modern::draw_key(p, f, key, (x0, y0, x1, y1), resp.hovered(), pressed),
+                }
             }
         }
         if let Some(k) = clicked {
             self.press(k);
         }
+        if toggle_theme {
+            self.toggle_theme();
+        }
+    }
+
+    fn draw_clear_bracket(&self, p: &Painter, f: Frame) {
+        // Colchete "CLEAR" sobre as funções de limpar (linha 3, colunas 2 a 6).
+        let (bx0, by) = (KEY_X0 + KEY_PITCH_X + 6.0, KEY_ROWS_Y[2] - 30.0);
+        let bx1 = KEY_X0 + KEY_PITCH_X * 5.0 + KEY_W - 6.0;
+        let stroke = Stroke::new(f.len(1.3), color::GOLD);
+        let mid = (bx0 + bx1) / 2.0;
+        p.line_segment([f.pos(bx0, by + 6.0), f.pos(bx0, by)], stroke);
+        p.line_segment([f.pos(bx0, by), f.pos(mid - 34.0, by)], stroke);
+        p.line_segment([f.pos(mid + 34.0, by), f.pos(bx1, by)], stroke);
+        p.line_segment([f.pos(bx1, by), f.pos(bx1, by + 6.0)], stroke);
+        p.text(f.pos(mid, by), Align2::CENTER_CENTER, "CLEAR", f.font(12.0), color::GOLD);
     }
 }
 
@@ -404,12 +604,12 @@ fn draw_key(p: &Painter, f: Frame, key: Key, (x0, y0, x1, y1): (f32, f32, f32, f
 }
 
 fn draw_help(p: &Painter, f: Frame) {
-    let area = f.rect(150.0, 214.0, 850.0, 620.0);
+    let area = f.rect(150.0, 206.0, 850.0, 632.0);
     p.rect_filled(area, f.radius(12.0), Color32::from_black_alpha(230));
     p.rect_stroke(area, f.radius(12.0), Stroke::new(f.len(1.5), color::GOLD), StrokeKind::Inside);
-    p.text(f.pos(500.0, 240.0), Align2::CENTER_CENTER, "Atalhos do teclado", f.font(20.0), color::GOLD);
+    p.text(f.pos(500.0, 230.0), Align2::CENTER_CENTER, "Atalhos do teclado", f.font(20.0), color::GOLD);
     for (k, (keys, what)) in HELP.iter().enumerate() {
-        let y = 274.0 + 26.0 * k as f32;
+        let y = 260.0 + 25.0 * k as f32;
         p.text(f.pos(480.0, y), Align2::RIGHT_CENTER, *keys, f.font(15.0), color::WHITE);
         p.text(f.pos(500.0, y), Align2::LEFT_CENTER, *what, f.font(15.0), color::BLUE);
     }
@@ -418,6 +618,27 @@ fn draw_help(p: &Painter, f: Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colar_numeros() {
+        assert_eq!(parse_number("1,234.56", false), Some(1234.56));
+        assert_eq!(parse_number("1.234,56", false), Some(1234.56));
+        assert_eq!(parse_number("1234,5", false), Some(1234.5));
+        assert_eq!(parse_number(" -2.5e3 ", false), Some(-2500.0));
+        assert_eq!(parse_number("1.234.567", true), Some(1_234_567.0));
+        assert_eq!(parse_number("1,234", false), Some(1234.0));
+        assert_eq!(parse_number("1,234", true), Some(1.234));
+        assert_eq!(parse_number("abc", false), None);
+    }
+
+    #[test]
+    fn nomes_dos_visuais() {
+        for t in [Theme::Classic, Theme::Modern] {
+            assert_eq!(Theme::from_name(t.name()), Some(t));
+            assert_ne!(t.other(), t);
+        }
+        assert_eq!(Theme::from_name("outro"), None);
+    }
 
     #[test]
     fn atalhos() {
