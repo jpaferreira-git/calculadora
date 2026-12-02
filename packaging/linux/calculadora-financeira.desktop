@@ -3,6 +3,7 @@ Type=Application
 Name=Calculadora Financeira
 Comment=Calculadora financeira RPN inspirada na HP 12c
 Exec=calculadora
+Icon=calculadora-financeira
 Terminal=false
 Categories=Office;Finance;Calculator;
 StartupWMClass=calculadora-financeira
